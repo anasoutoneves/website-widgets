@@ -7,7 +7,10 @@
    ===================================================================== */
 (function () {
 'use strict';
-if (window.__cargo_context__ && window.__cargo_context__ !== 'live') return;   // stay out of the Cargo editor
+/* Only run for visitors on the real site. Cargo's editor saves whatever it finds on a page, so stay out of it completely. */
+var HOSTS = /(^|\.)anasoutoneves\.com$/;
+if (!window.ASN_PREVIEW) { var framed = true; try { framed = window.top !== window.self; } catch (e) {}
+  if (framed || !HOSTS.test(location.hostname) || (window.__cargo_context__ && window.__cargo_context__ !== 'live') || document.querySelector('[data-adminview]') || [].some.call(document.scripts, function (q) { return !q.src && q.textContent.length < 9000 && /"is_editor"\s*:\s*true/.test(q.textContent); })) return; }
 if (window.__asnWidgets) return; window.__asnWidgets = true;
 
 /* ============================ SETTINGS ============================ */
@@ -524,7 +527,7 @@ function contact(root) {
 function settle(n) { var c = n.closest('.content_padding'), col = n.closest('[grid-col]'), nav = (CFG.nav || (window.__cargo_context__ && n.closest('.page_container'))) && !col; n.asnTop = nav ? 54 : 0; n.classList.toggle('asn-nav', !!nav);
   if (c && !col) { var s = getComputedStyle(c); n.style.margin = '-' + s.paddingTop + ' -' + s.paddingRight + ' -' + s.paddingBottom + ' -' + s.paddingLeft; n.style.width = 'calc(100% + ' + s.paddingLeft + ' + ' + s.paddingRight + ')'; if (!n.asnFit) { n.asnFit = 1; addEventListener('resize', function () { if (n.isConnected) settle(n); }); } } }
 var kinds = { 'asn-projects': projects, 'asn-map': map, 'asn-contact': contact };
-function scan() { Object.keys(kinds).forEach(function (k) { document.querySelectorAll('.' + k + ':not([data-asn-on])').forEach(function (n) { n.setAttribute('data-asn-on', ''); settle(n); kinds[k](n); }); }); }
+function scan() { Object.keys(kinds).forEach(function (k) { document.querySelectorAll('.' + k).forEach(function (n) { if (n.asnOn) return; n.asnOn = true; n.removeAttribute('data-asn-on'); n.removeAttribute('style'); settle(n); kinds[k](n); }); }); }
 var st = el('style'); st.textContent = CSS; document.head.append(st);
 var pend = 0; function soon() { if (!pend) pend = setTimeout(function () { pend = 0; scan(); }, 60); }
 new MutationObserver(soon).observe(document.documentElement, { childList: true, subtree: true });
