@@ -207,7 +207,8 @@ var CSS = [
 '.asn-book a.asn-cap{position:absolute;left:0;top:0;z-index:3;height:44px;border:0;display:block;-webkit-user-drag:none}.asn-book a.asn-cap[hidden]{display:none}',
 '.asn-book.asn-narrow{min-height:0}.asn-book.asn-narrow .asn-top{left:20px;right:20px;top:26px}',
 '.asn-cursor{position:fixed;left:0;top:0;width:160px;height:160px;z-index:2147483647;pointer-events:none;max-width:none;display:none}',
-'@media(hover:hover) and (pointer:fine){html.asn-cur,html.asn-cur *{cursor:none!important}}'
+'@media(hover:hover) and (pointer:fine){html.asn-cur,html.asn-cur *{cursor:none!important}}',
+'.asn-contact input,.asn-contact textarea{caret-color:#70a8fa}'
 ].join('\n');
 
 /* ---------- shared: canvas sizing, visibility-aware loop, icosphere ---------- */
@@ -525,12 +526,12 @@ function cursor() {
   var HOT = 'a[href],button:not(:disabled),summary,label,select,[role=button],[onclick],input[type=submit],input[type=checkbox],.image-zoom,[data-gallery-item]', TXT = 'textarea,[contenteditable=true],input:not([type=submit]):not([type=button]):not([type=checkbox]):not([type=radio])';
   function start() { if (cv) return; cv = el('canvas', 'asn-cursor'); cv.setAttribute('aria-hidden', 'true'); d = Math.min(window.devicePixelRatio || 1, 2); cv.width = cv.height = R*2*d; x = cv.getContext('2d'); document.body.append(cv); }
   function show(v) { if (shown === v) return; shown = v; if (cv) cv.style.display = v ? 'block' : 'none'; html.classList.toggle('asn-cur', v); if (v && !run) { last = 0; run = requestAnimationFrame(tick); } }
-  var over = null;
-  function feel() { var was = hotT, zone = over && over.closest('.asn-zone'); hotT = over && over.isConnected && (over.closest(HOT) || (zone && zone.style.cursor === 'pointer')) ? 1 : 0;
+  var over = null, text = false;
+  function feel() { var was = hotT, zone = over && over.closest('.asn-zone'); hotT = !text && over && over.isConnected && (over.closest(HOT) || (zone && zone.style.cursor === 'pointer')) ? 1 : 0;
     if (hotT !== was && kind === 'mix' && !still()) for (var i = 0; i < 12; i++) { var a = Math.random()*6.3, r = 5 + Math.random()*17; dust.push({ x: px + Math.cos(a)*r, y: py + Math.sin(a)*r, w: 4 + Math.random()*7, l: 8 + Math.random()*10 }); } }
   function place(e) { if (e.pointerType === 'touch' || kind === 'none') { show(false); return; } start(); if (!cv.isConnected) document.body.append(cv);
     px = e.clientX; py = e.clientY; idle = 0; cv.style.transform = 'translate(' + (px - R) + 'px,' + (py - R) + 'px)'; var t = e.target && e.target.closest ? e.target : null;
-    over = t; feel(); show(!(t && (t.tagName === 'IFRAME' || t.closest(TXT)))); }
+    over = t; text = !!(t && t.closest(TXT)); feel(); show(!(t && t.tagName === 'IFRAME')); }
   addEventListener('pointermove', place, { passive: true, capture: true }); addEventListener('pointerover', place, { passive: true, capture: true });
   addEventListener('pointerdown', function (e) { if (e.pointerType === 'touch') return; downT = 1; down = 1; if (!still()) for (var i = 0; i < 14; i++) { var a = Math.random()*6.3, r = 10 + Math.random()*24; dust.push({ x: px + Math.cos(a)*r, y: py + Math.sin(a)*r, w: Math.random() < .4 ? 7 : 3, l: 10 + Math.random()*10 }); } }, { passive: true, capture: true });
   ['pointerup', 'pointercancel', 'dragend'].forEach(function (k) { addEventListener(k, function () { downT = 0; }, { passive: true, capture: true }); });
@@ -538,6 +539,10 @@ function cursor() {
   function line(col, a, w) { x.lineWidth = w + 1.8; x.strokeStyle = 'rgba(20,20,20,.75)'; x.stroke(); x.lineWidth = w; x.strokeStyle = rgba(col, a); x.stroke(); }
   function word(s, X, Y, size, col, al) { x.font = size + 'px "Lab Mono","Courier New",monospace'; x.textAlign = al || 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round'; x.lineWidth = 3; x.strokeStyle = 'rgba(20,20,20,.85)'; x.strokeText(s, X, Y); x.fillStyle = rgba(col, 1); x.fillText(s, X, Y); }
   var ARROW = ['1', '11', '121', '1221', '12221', '122221', '1222221', '12222221', '122222221', '12222111', '121121', '11 1221', '1  121', '    11'];
+  var BEAM = ['1111111', '1222221', '1112111', '  121  ', '  121  ', '  121  ', '  121  ', '  121  ', '  121  ', '  121  ', '  121  ', '1112111', '1222221', '1111111'];
+  function print(rows, u, X, Y, T, odds, tear) { var tk = still() ? 0 : Math.floor(T*11), bad = !still() && (rnd(tk, 7) < odds || tear);
+    for (var pass = 0; pass < 2; pass++) rows.forEach(function (row, r) { var g0 = bad && rnd(tk + (r >> 1)*3, 5) < .34 ? Math.round((rnd(tk + (r >> 1), 9) < .5 ? -1 : 1)*(2 + 2*rnd(r >> 1, tk)))*u : 0;
+      for (var c = 0; c < row.length; c++) { var v = row[c]; if (v === ' ') continue; if (!pass) { x.fillStyle = 'rgba(20,20,20,1)'; x.fillRect(X + c*u + g0 - 1.1, Y + r*u - 1.1, u + 2.2, u + 2.2); } else { x.fillStyle = v === '1' ? '#fff' : rgba(g0 ? C.ice : mix(C.blue, C.white, hot*.5), 1); x.fillRect(X + c*u + g0, Y + r*u, u + .25, u + .25); } } }); }
   var K = {
     /* the glitch arrow, which tears open into the icosphere over anything you can click */
     mix: function (T) { if (hot < .4) K.pixel(T); else K.ico(T); },
@@ -555,8 +560,9 @@ function cursor() {
       var w = down > .5 ? ['x', 'x'] : flap ? ['-', '-'] : ['/', '\\'], c = hot > .5 ? C.white : C.blue; word(w[0], -8.5, 1, 19, c); word(w[1], 8.5, 1, 19, c); word('8', 0, 3, 19, C.white);
       [-3.4, 3.4].forEach(function (e) { x.beginPath(); x.arc(e, -6.5, 2.5, 0, 7); x.fillStyle = 'rgba(20,20,20,.9)'; x.fill(); x.beginPath(); x.arc(e, -6.5, 1.6, 0, 7); x.fillStyle = rgba(C.ice, 1); x.fill(); }); x.restore(); },
     /* a pixel arrow that keeps tearing */
-    pixel: function (T) { var u = 1.75 + hot*.25 - down*.15, tk = still() ? 0 : Math.floor(T*11), bad = !still() && (rnd(tk, 7) < .3 + hot*.45 || down > .4 || (kind === 'mix' && hot > .03)); for (var pass = 0; pass < 2; pass++) ARROW.forEach(function (row, r) { var g0 = bad && rnd(tk + (r >> 1)*3, 5) < .34 ? Math.round((rnd(tk + (r >> 1), 9) < .5 ? -1 : 1)*(2 + 2*rnd(r >> 1, tk)))*u : 0;
-        for (var c = 0; c < row.length; c++) { var v = row[c]; if (v === ' ') continue; if (!pass) { x.fillStyle = 'rgba(20,20,20,1)'; x.fillRect(c*u + g0 - 1.1, r*u - 1.1, u + 2.2, u + 2.2); } else { x.fillStyle = v === '1' ? '#fff' : rgba(g0 ? C.ice : mix(C.blue, C.white, hot*.5), 1); x.fillRect(c*u + g0, r*u, u + .25, u + .25); } } }); }
+    pixel: function (T) { print(ARROW, 1.75 + hot*.25 - down*.15, 0, 0, T, .3 + hot*.45, down > .4 || (kind === 'mix' && hot > .03)); },
+    /* and its text cursor, for typing */
+    beam: function (T) { print(BEAM, 1.65, -3.5*1.65, -7*1.65, T, .34, down > .4); }
   };
   function tick(t) { run = 0; if (!shown) return; var dt = Math.min(60, t - (last || t)), f = dt/16.7, T = t/1000; last = t; idle += dt/1000; feel();
     var dx = px - lx, dy = py - ly, v = Math.hypot(dx, dy); sp += (v/Math.max(.5, f) - sp)*Math.min(1, .3*f); if (v > 1.5) { var a = Math.atan2(dy, dx), q = Math.atan2(Math.sin(a - dir), Math.cos(a - dir)); dir += q*Math.min(1, .35*f); }
@@ -564,7 +570,7 @@ function cursor() {
     if (!still() && v > 3) for (var i = 0, m = Math.min(6, v/6); i < m; i++) { var u = Math.random(); dust.push({ x: lx + dx*u + (Math.random() - .5)*9, y: ly + dy*u + (Math.random() - .5)*9, w: Math.random() < .35 ? 7 : 2, l: 10 + Math.random()*18 }); } lx = px; ly = py;
     x.setTransform(d, 0, 0, d, 0, 0); x.clearRect(0, 0, R*2, R*2); x.translate(R, R);
     dust = dust.filter(function (p) { p.l -= f; return p.l > 0 && Math.abs(p.x - px) < R && Math.abs(p.y - py) < R; }); dust.forEach(function (p, i) { x.fillStyle = rgba(i % 3 ? C.blue : C.ice, Math.min(1, p.l/9)); x.fillRect(p.x - px, p.y - py, p.w, 1.8); });
-    (K[kind] || K.mix)(T); run = requestAnimationFrame(tick); }
+    (text ? K.beam : K[kind] || K.mix)(T); run = requestAnimationFrame(tick); }
   CFG.setCursor = function (k) { kind = k; if (k === 'none') show(false); };
 }
 
