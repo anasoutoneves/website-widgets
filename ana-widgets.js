@@ -26,6 +26,7 @@ var LINKS = [
 ];
 var IMG = 'https://freight.cargo.site/w/400/q/85/i/';
 // name, page address, picture. The order is the importance: first = biggest, from the 10th on all the same small size
+// (only used when there are no pictures on the Portfolio page in Cargo)
 var PROJECTS = [
   ['PULSE CLASH', 'PULSE-CLASH', '814c9d916402008be000f8c1ddfea90ff95b07cf678a4eeec45b94cdbf91895e/website_pc_.png'],
   ['M.A.R.A.', 'MARA', '3e6038dbb369aae270f169643416fa7cbf116d45e7d796119637de8ccc616c9d/website_11.png'],
@@ -84,6 +85,7 @@ var PUBLICATIONS = [
   ['OCT 2024', 'Eindhoven News', 'Game as a Solution to Stress and Anxiety', 'M.A.R.A.', 'https://eindhovennews.com/news/2024/10/game-as-a-solution-to-stress-and-anxiety/']
 ];
 // graphic design archive, one page each: title, link (or page address on this site), picture, tall or wide
+// (only used when there are no pictures on the archive page in Cargo)
 var ARCHIVE = [
   ['BOLD', 'BOLD', '8d095e2f33ff7f6d7a6f6129114c16f2a7899aad8d473cb7b4cd9542f16e022b/WhatsApp-Image-2022-10-02-at-17.18.34-13.jpeg', 'wide'],
   ['PSYCHOTHERAPY & AI', 'https://drive.google.com/file/d/1L5NWMVSfrNXzuOAUDNqyAkKOL2zOexy-/view?usp=share_link', 'f85f5cc4259543ae9469e0375e2056ab1c30116c2585822cbf475f031117b7cf/Screenshot-2025-05-07-at-12.26.32.png', 'wide'],
@@ -248,15 +250,34 @@ function printer(px, cols, chars, bold) { var d = Math.min(window.devicePixelRat
 function fontReady(fn) { if (document.fonts && document.fonts.load) document.fonts.load('12px "Lab Mono"').then(fn, fn); else fn(); }
 function rnd(a, b) { var n = Math.sin(a*127.1 + b*311.7)*43758.5453; return n - Math.floor(n); }
 
+/* ---------- work that is added in Cargo: every picture on the page = one item, with its link and the text right after it as the name ---------- */
+function photo(p, w) { return /^(https?:)?\/\//.test(p) ? p : IMG.replace('/w/400/', '/w/' + w + '/') + p; }
+function away(u) { if (!/^(https?:)?\/\//.test(u)) return false; try { return !HOSTS.test(new URL(u, SITE).hostname); } catch (e) { return true; } }
+function link(u) { return /^(https?:)?\/\/|^mailto:/.test(u) ? u : SITE + u.replace(/^\/+/, ''); }
+function fromPage(root) {
+  var box = root.closest('.page_content, projectcontent') || root, out = [], cur = null, outside = false;
+  (function walk(n) { for (var c = n.firstChild; c; c = c.nextSibling) {
+    if (c.nodeType === 3) { if (cur) cur.t += c.nodeValue; continue; }
+    if (c.nodeType !== 1 || /^(STYLE|SCRIPT|CANVAS|SVG)$/i.test(c.tagName) || (c !== root && /(^| )asn(-|$| )/.test(c.className || ''))) continue;
+    if (c.tagName === 'IMG') { var u = c.getAttribute('data-src') || c.getAttribute('src') || ''; if (!u || /^data:/.test(u)) continue; var m = u.match(/\/i\/([0-9a-f]{40,}\/[^?#]+)/), a = c.closest('a'), h = a && box.contains(a) ? (a.getAttribute('href') || '').trim() : '';
+      cur = { t: '', u: h === '#' ? '' : h, p: m ? m[1] : u, k: +c.getAttribute('height') > +c.getAttribute('width') ? 'tall' : 'wide' }; out.push(cur); if (!root.contains(c)) outside = true; continue; }
+    if (cur && /^(BR|DIV|P|LI|H\d)$/.test(c.tagName)) cur.t += ' '; walk(c); } })(box);
+  if (!out.length) return null;
+  if (outside) (function hide(b) { [].slice.call(b.childNodes).forEach(function (c) { if (c === root) return; if (c.nodeType === 3) c.nodeValue = ''; else if (c.nodeType === 1) { if (c.contains(root)) hide(c); else if (!/^(STYLE|SCRIPT)$/.test(c.tagName)) c.style.display = 'none'; } }); })(box);
+  return out.map(function (o) { var t = o.t.replace(/[\uE000-\uF8FF\uFE0E\uFE0F\u200B-\u200D\uFEFF]/g, '').replace(/\s+/g, ' ').trim().replace(/^[>\s]+/, ''); if (!t) t = o.u && !/^(https?:)?\/\//.test(o.u) ? decodeURIComponent(o.u.replace(/^\/+/, '')).replace(/[-_]+/g, ' ') : 'UNTITLED'; return [t.toUpperCase().slice(0, 60), o.u, o.p, o.k]; });
+}
+
 /* ============================ 3. PROJECTS ============================ */
 function projects(root) {
+  var LIST = fromPage(root) || PROJECTS, M = LIST.length, hop = 5;          // the pictures on the Cargo page, or the list in the settings
+  while ((function g(a, b) { return b ? g(b, a % b) : a; })(hop, M) > 1) hop++;
   root.classList.add('asn', 'asn-projects'); root.innerHTML = '';
   var cv = el('canvas'); cv.setAttribute('aria-hidden', 'true'); root.append(cv);
   root.append(el('div', 'asn-top', '<h2 class="asn-h">Portfolio</h2><button type="button" class="asn-dice" aria-label="Show me a random project" title="Random project">( ~_0)</button><span class="asn-say" aria-live="polite"></span>'));
   var g, hot = null, BIG = [66, 59, 53, 48, 44, 41, 38, 35, 33], REST = 28, k0 = 1, noise = [], scene = document.createElement('canvas'), sx;   // drawn off screen first, so the noise only copies from it
-  var N = PROJECTS.map(function (p, i) {
-    var a = el('a', 'asn-n'); a.href = SITE + p[1]; a.draggable = false;
-    var pic = el('span', 'asn-pic'); pic.style.backgroundImage = 'url("' + (CFG.thumbs ? CFG.thumbs[p[1]] : IMG + p[2]) + '")';
+  var N = LIST.map(function (p, i) {
+    var a = el('a', 'asn-n'); if (p[1]) { a.href = link(p[1]); if (away(p[1])) { a.target = '_blank'; a.rel = 'noopener'; } } a.draggable = false;
+    var pic = el('span', 'asn-pic'); pic.style.backgroundImage = 'url("' + ((CFG.thumbs && CFG.thumbs[p[1]]) || photo(p[2], 400)) + '")';
     a.append(pic, el('span', 'asn-t', esc(p[0]))); root.append(a);
     var n = { a: a, i: i, x: 0, y: 0, vx: 0, vy: 0, s: 1, r: 30, ph: i*2.399, ax: i, ay: i*1.7, fl: 0, sp: .8 + rnd(i, 3)*.5, side: i % 4 };
     function on() { if (hot && hot !== n) hot.a.classList.remove('on'); hot = n; a.classList.add('on'); }
@@ -271,22 +292,22 @@ function projects(root) {
     n.tx = q === 1 ? box.r : q === 3 ? box.l : box.l + (box.r-box.l)*u; n.ty = q === 0 ? ceil(n) : q === 2 ? box.b : box.t + (box.b-box.t)*u; }
   /* the ( ~_0) button: a random project flies to the centre, always at the same big size */
   var star = null, bag = [], dice = root.querySelector('.asn-dice'), RS = 200, MX = 0, MY = 0;
-  function picture(n, big) { if (!CFG.thumbs) n.a.firstChild.style.backgroundImage = 'url("' + (big ? IMG.replace('/w/400/', '/w/1000/') : IMG) + PROJECTS[n.i][2] + '")'; }
+  function picture(n, big) { if (!(CFG.thumbs && CFG.thumbs[LIST[n.i][1]])) n.a.firstChild.style.backgroundImage = 'url("' + photo(LIST[n.i][2], big ? 1000 : 400) + '")'; }
   function letGo() { if (!star) return; star.a.classList.remove('star'); aim(star); star = null; }
   dice.addEventListener('click', function () { if (!bag.length) { bag = N.slice().sort(function () { return Math.random() - .5; }); if (bag[bag.length-1] === star) bag.unshift(bag.pop()); }   // everyone gets a turn before repeats
-    var n = bag.pop(); letGo(); star = n; n.a.classList.add('star'); picture(n, true); root.querySelector('.asn-say').textContent = PROJECTS[n.i][0]; if (still()) draw(0); });
+    var n = bag.pop(); letGo(); star = n; n.a.classList.add('star'); picture(n, true); root.querySelector('.asn-say').textContent = LIST[n.i][0]; if (still()) draw(0); });
   root.addEventListener('click', function (e) { if (!e.target.closest('a,button')) letGo(); });
   document.addEventListener('keydown', function esc(e) { if (!root.isConnected) document.removeEventListener('keydown', esc); else if (e.key === 'Escape') letGo(); });
   function resize(n, f) { var to = n === star ? RS : n.r0; if (n.r === to) return; n.r += (to - n.r)*f; if (Math.abs(to - n.r) < .3) n.r = to; n.a.style.width = n.a.style.height = (n.r*2).toFixed(1) + 'px'; }
   function lay() {
     var W = root.clientWidth, nar = W < 760, old = g; root.classList.toggle('asn-narrow', nar);
     root.style.height = nar ? Math.max(620, Math.min(820, W*1.85)) + 'px' : '';
-    g = fit(cv); scene.width = cv.width; scene.height = cv.height; sx = scene.getContext('2d'); sx.setTransform(g.d, 0, 0, g.d, 0, 0); k0 = Math.max(.56, Math.min(1.12, Math.sqrt(g.w*g.h)/1010));
+    g = fit(cv); scene.width = cv.width; scene.height = cv.height; sx = scene.getContext('2d'); sx.setTransform(g.d, 0, 0, g.d, 0, 0); k0 = Math.max(.56, Math.min(1.12, Math.sqrt(g.w*g.h)/1010))*Math.max(.62, Math.min(1, Math.sqrt(15/M)));
     box = { l: nar ? 34 : 60, r: g.w - (nar ? 34 : 60), t: (nar ? 100 : 118) + root.asnTop, b: g.h - (nar ? 84 : 112) };
     var cols = nar ? 3 : 5;
     RS = Math.min(g.w*(nar ? .36 : .25), g.h*.265); MX = g.w/2; MY = g.h/2 + (nar ? 0 : 14) + root.asnTop*.45;
     N.forEach(function (n, i) { n.r0 = Math.max(nar ? 21 : 24, (i < BIG.length ? BIG[i] : REST)*k0); n.r = n === star ? RS : n.r0; n.a.style.width = n.a.style.height = (n.r*2) + 'px';
-      if (!old) { var j = i*5 % 14, c = j % cols, w = j / cols | 0, rows = Math.ceil(14/cols); n.x = box.l + (box.r-box.l)*((c + .5 + (rnd(i, 1)-.5)*.5)/cols); n.y = box.t + (box.b-box.t)*((w + .5 + (rnd(i, 2)-.5)*.5)/rows); aim(n); var d = Math.hypot(n.tx-n.x, n.ty-n.y) || 1; n.vx = (n.tx-n.x)/d*.3; n.vy = (n.ty-n.y)/d*.3; }
+      if (!old) { var j = i*hop % M, c = j % cols, w = j / cols | 0, rows = Math.ceil(M/cols); n.x = box.l + (box.r-box.l)*((c + .5 + (rnd(i, 1)-.5)*.5)/cols); n.y = box.t + (box.b-box.t)*((w + .5 + (rnd(i, 2)-.5)*.5)/rows); aim(n); var d = Math.hypot(n.tx-n.x, n.ty-n.y) || 1; n.vx = (n.tx-n.x)/d*.3; n.vy = (n.ty-n.y)/d*.3; }
       else { n.x *= g.w/old.w; n.y *= g.h/old.h; aim(n); } });
     draw(0);
   }
@@ -331,14 +352,15 @@ function projects(root) {
 
 /* ============================ 4. ARCHIVE BOOK ============================ */
 function book(root) {
+  var LIST = fromPage(root) || ARCHIVE;                        // the pictures on the Cargo page, or the list in the settings
   root.classList.add('asn', 'asn-book'); root.innerHTML = '';
   var cv = el('canvas'); cv.setAttribute('aria-hidden', 'true'); root.append(cv);
   var head = el('div', 'asn-top', '<h2 class="asn-h">Graphic design archive</h2><button type="button" class="asn-rand"><span aria-hidden="true">( ~_0) </span>RANDOM PAGE</button><span class="asn-say" aria-live="polite"></span>'); root.append(head);
   var zone = el('div', 'asn-zone'); root.append(zone);
   var prev = el('button', 'asn-turn', '&lt;'), next = el('button', 'asn-turn', '&gt;'), count = el('div', 'asn-count'); prev.type = next.type = 'button'; prev.setAttribute('aria-label', 'Previous page'); next.setAttribute('aria-label', 'Next page'); root.append(prev, count, next);
   var caps = [0, 1].map(function () { var a = el('a', 'asn-cap'); a.hidden = true; a.draggable = false; root.append(a); return a; });
-  var n = ARCHIVE.length, S = 40, g, scene = document.createElement('canvas'), sx, nar = null, W = 0, H = 0, cx = 0, cy = 0, leaves = [], pos = 0, noise = [], cache = {}, bag = [], star = 0, lit = {}, hover = 0, peek = 0, capHot = 0, clear = [], drag = null, ready = false, OV = 9, PX = 2.4, PY = 1.7;
-  var pics = ARCHIVE.map(function () { return null; });
+  var n = LIST.length, S = 40, g, scene = document.createElement('canvas'), sx, nar = null, W = 0, H = 0, cx = 0, cy = 0, leaves = [], pos = 0, noise = [], cache = {}, bag = [], star = 0, lit = {}, hover = 0, peek = 0, capHot = 0, clear = [], drag = null, ready = false, OV = 9, PX = 2.4, PY = 1.7;
+  var pics = LIST.map(function () { return null; });
 
   /* ----- what is printed where: 0 = cover, 1..n = the designs, n+1 = last page, -1 = back of a page (phones show one page at a time) ----- */
   function face(k, back) { var j = nar ? (back ? -1 : k) : (back ? 2*k + 1 : 2*k); return j > n ? n + 1 : j; }
@@ -346,11 +368,11 @@ function book(root) {
   function shown(p) { return nar ? (p ? [face(p, false)] : []) : (p ? [face(p - 1, true), face(p, false)] : []); }
   function posOf(j) { return j < 1 ? 0 : nar ? j : Math.floor((j + 1)/2); }
   function need(j) { if (j < 1 || j > n || pics[j-1]) return; var im = new Image(); pics[j-1] = im; im.decoding = 'async'; im.draggable = false;
-    im.onload = function () { im.ok = true; delete cache[j]; delete cache[j + 'c']; if (still()) draw(0); }; im.onerror = function () { im.bad = true; }; im.src = CFG.book ? CFG.book[j-1] : IMG.replace('/w/400/', '/w/1000/') + ARCHIVE[j-1][2]; }
+    im.onload = function () { im.ok = true; delete cache[j]; delete cache[j + 'c']; if (still()) draw(0); }; im.onerror = function () { im.bad = true; }; im.src = CFG.book && LIST === ARCHIVE ? CFG.book[j-1] : photo(LIST[j-1][2], 1000); }
   function around(p) { for (var d = 0; d < 2; d++) [p + d, p - d].forEach(function (q) { if (q >= 0 && q <= total()) shown(q).forEach(need); }); }
 
   /* ----- printing one page ----- */
-  function area(j) { var m = Math.round(W*.065), cap = nar ? 46 : 50, w = W - m*2, h = H - m - cap, A = ARCHIVE[j-1], im = pics[j-1], r = im && im.ok ? im.naturalWidth/im.naturalHeight : A[3] === 'tall' ? .707 : 1.414, iw = Math.min(w, h*r), ih = iw/r; return { x: (W - iw)/2, y: m + (h - ih)/2, w: iw, h: ih }; }
+  function area(j) { var m = Math.round(W*.065), cap = nar ? 46 : 50, w = W - m*2, h = H - m - cap, A = LIST[j-1], im = pics[j-1], r = im && im.ok ? im.naturalWidth/im.naturalHeight : A[3] === 'tall' ? .707 : 1.414, iw = Math.min(w, h*r), ih = iw/r; return { x: (W - iw)/2, y: m + (h - ih)/2, w: iw, h: ih }; }
   function mesh(x, w, h, seed, k) { // faint low-poly facets, like the picture on the home page
     var c = 4, r = 4, P = []; for (var a = 0; a <= r; a++) for (var b = 0; b <= c; b++) P.push([w*(b + (b && b < c ? (rnd(seed + a*7 + b, 1) - .5)*.85 : 0))/c, h*(a + (a && a < r ? (rnd(seed + a*3 + b*5, 2) - .5)*.85 : 0))/r]);
     for (a = 0; a < r; a++) for (b = 0; b < c; b++) { var i = a*(c+1) + b, q = [P[i], P[i+1], P[i+c+2], P[i+c+1]]; (rnd(seed + i, 3) > .5 ? [[0,1,2],[0,2,3]] : [[0,1,3],[1,2,3]]).forEach(function (t, u) {
@@ -361,7 +383,7 @@ function book(root) {
     var c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w*g.d)); c.height = Math.max(1, Math.round(h*g.d)); var x = c.getContext('2d'); x.drawImage(im, 0, 0, c.width, c.height);
     x.globalCompositeOperation = 'saturation'; x.fillStyle = '#808080'; x.fillRect(0, 0, c.width, c.height); x.globalCompositeOperation = 'multiply'; x.fillStyle = 'rgb(184,210,255)'; x.fillRect(0, 0, c.width, c.height);
     var b = document.createElement('canvas'); b.width = c.width; b.height = c.height; b.getContext('2d').drawImage(c, 0, 0); x.globalCompositeOperation = 'lighter'; x.globalAlpha = .28; x.drawImage(b, 0, 0); x.globalAlpha = 1; x.globalCompositeOperation = 'multiply'; x.fillStyle = 'rgb(232,232,236)'; x.fillRect(0, 0, c.width, c.height); return c; }
-  function caption(x, j, on) { var A = ARCHIVE[j-1], px = nar ? 13 : 14, y = H - (nar ? 20 : 22), m = Math.round(W*.065); x.font = px + 'px "Lab Mono","Courier New",monospace'; x.textBaseline = 'middle'; x.fillStyle = on ? '#70a8fa' : '#fff'; x.textAlign = 'left';
+  function caption(x, j, on) { var A = LIST[j-1], px = nar ? 13 : 14, y = H - (nar ? 20 : 22), m = Math.round(W*.065); x.font = px + 'px "Lab Mono","Courier New",monospace'; x.textBaseline = 'middle'; x.fillStyle = on ? '#70a8fa' : '#fff'; x.textAlign = 'left';
     var t = '> ' + A[0], num = ('0' + j).slice(-2); while (t.length > 6 && x.measureText(t).width > W - m*2 - 34) t = t.slice(0, -2) + '\u2026'; x.fillText(t, m, y); x.textAlign = 'right'; x.fillStyle = rgba(C.ice, .75); x.fillText(num, W - m, y); }
   function page(j, col) { var key = j + (col ? 'c' : '');
     if (cache[key]) return cache[key].c; var s = sheet(), x = s.x;
@@ -384,7 +406,7 @@ function book(root) {
   function settled() { return !drag && leaves.every(function (l) { return !l.tw && (l.f < .07 || l.f > .93); }); }
   function label() { var s = shown(pos).filter(function (j) { return j > 0 && j <= n; });
     count.textContent = pos ? s.length ? s.join(' - ') + ' / ' + n : 'THE END' : 'CLICK TO OPEN'; prev.disabled = pos === 0; next.setAttribute('aria-label', pos >= last() ? 'Close the book' : 'Next page');
-    root.querySelector('.asn-say').textContent = pos ? s.map(function (j) { return 'Page ' + j + ': ' + ARCHIVE[j-1][0]; }).join('. ') : 'The book is closed'; }
+    root.querySelector('.asn-say').textContent = pos ? s.map(function (j) { return 'Page ' + j + ': ' + LIST[j-1][0]; }).join('. ') : 'The book is closed'; }
   function last() { var p = total(); while (p > 1 && !shown(p).some(function (j) { return j > 0 && j <= n; })) p--; return nar ? p + 1 : p; }
   function flip(d) { var p = pos + d; if (p > last()) p = 0; if (p < 0) return; go(p); }
   prev.addEventListener('click', function () { flip(-1); }); next.addEventListener('click', function () { flip(1); });
@@ -472,8 +494,8 @@ function book(root) {
     /* corner dots */
     x.fillStyle = '#fff'; [[bl,y0],[br,y0],[br,y1],[bl,y1]].forEach(function (c) { x.beginPath(); x.arc(c[0], c[1], 2.6, 0, 7); x.fill(); }); x.fillStyle = rgba(C.ice, .8); pts.forEach(function (c) { x.beginPath(); x.arc(c[0], c[1], 1.8, 0, 7); x.fill(); });
     static_(x, segs, t);
-    var sh = set && pos ? shown(pos) : [], m = Math.round(W*.065); caps.forEach(function (a, i) { var j = sh[i], ok = j > 0 && j <= n; if (a.hidden === ok) a.hidden = !ok; if (!ok) return; if (a.j !== j) { a.j = j; var A = ARCHIVE[j-1], out = /^https?:/.test(A[1]); a.href = out ? A[1] : SITE + A[1]; if (out) { a.target = '_blank'; a.rel = 'noopener'; } else { a.removeAttribute('target'); } a.setAttribute('aria-label', A[0] + (out ? ', opens in a new tab' : '')); }
-      a.style.width = Math.min(W - m*2 - 30, (ARCHIVE[j-1][0].length + 2)*(nar ? 9 : 9.6) + 12) + 'px'; a.style.transform = 'translate(' + ((nar || i ? s : Lx) + m - 6) + 'px,' + (bot - 44) + 'px)'; });
+    var sh = set && pos ? shown(pos) : [], m = Math.round(W*.065); caps.forEach(function (a, i) { var j = sh[i], ok = j > 0 && j <= n && !!LIST[j-1][1]; if (a.hidden === ok) a.hidden = !ok; if (!ok) return; if (a.j !== j) { a.j = j; var A = LIST[j-1], out = away(A[1]); a.href = link(A[1]); if (out) { a.target = '_blank'; a.rel = 'noopener'; } else { a.removeAttribute('target'); } a.setAttribute('aria-label', A[0] + (out ? ', opens in a new tab' : '')); }
+      a.style.width = Math.min(W - m*2 - 30, (LIST[j-1][0].length + 2)*(nar ? 9 : 9.6) + 12) + 'px'; a.style.transform = 'translate(' + ((nar || i ? s : Lx) + m - 6) + 'px,' + (bot - 44) + 'px)'; });
   }
   /* torn 8 px blocks and dust along the lines, as in the portfolio; the designs themselves stay readable */
   function near(X, Y) { for (var i = 0; i < clear.length; i++) { var c = clear[i]; if (X > c[0] && X < c[2] && Y > c[1] && Y < c[3]) return true; } return false; }
@@ -719,9 +741,9 @@ function contact(root) {
 function settle(n) { var c = n.closest('.content_padding'), col = n.closest('[grid-col]'), nav = (CFG.nav || (window.__cargo_context__ && n.closest('.page_container'))) && !col; n.asnTop = nav ? 54 : 0; n.classList.toggle('asn-nav', !!nav);
   if (c && !col) { var s = getComputedStyle(c); n.style.margin = '-' + s.paddingTop + ' -' + s.paddingRight + ' -' + s.paddingBottom + ' -' + s.paddingLeft; n.style.width = 'calc(100% + ' + s.paddingLeft + ' + ' + s.paddingRight + ')'; if (!n.asnFit) { n.asnFit = 1; addEventListener('resize', function () { if (n.isConnected) settle(n); }); } } }
 var kinds = { 'asn-projects': projects, 'asn-map': map, 'asn-contact': contact, 'asn-book': book };
-function scan() { Object.keys(kinds).forEach(function (k) { document.querySelectorAll('.' + k).forEach(function (n) { if (n.asnOn) return; n.asnOn = true; n.removeAttribute('data-asn-on'); n.removeAttribute('style'); settle(n); kinds[k](n); }); }); }
+function scan() { Object.keys(kinds).forEach(function (k) { document.querySelectorAll('.' + k).forEach(function (n) { if (n.asnOn || document.readyState === 'loading') return; n.asnOn = true; n.removeAttribute('data-asn-on'); n.removeAttribute('style'); settle(n); kinds[k](n); }); }); }
 var st = el('style'); st.textContent = CSS; document.head.append(st);
 var pend = 0; function soon() { if (!pend) pend = setTimeout(function () { pend = 0; scan(); }, 60); }
 new MutationObserver(soon).observe(document.documentElement, { childList: true, subtree: true });
-if (document.body) scan(); else document.addEventListener('DOMContentLoaded', scan);
+if (document.readyState !== 'loading') scan(); else document.addEventListener('DOMContentLoaded', scan);
 })();
